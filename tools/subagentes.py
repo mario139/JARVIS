@@ -2,7 +2,7 @@ import ollama
 
 SUBAGENTES = {
     "programador": {
-        "modelo": "qwen2.5-coder:7b",
+        "modelo": "qwen2.5-coder:7b",          # modelo especializado en programación ----- en system se le escribe el prompt por default para cada agente.
         "system": "Eres un programador experto. Responde en español, con el código en bloques y una explicación corta.",
     },
 }

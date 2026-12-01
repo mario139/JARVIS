@@ -5,6 +5,7 @@ from tools.hora import obtener_Hora
 from tools.leer_archivos import leer_archivo, resumir_documento
 from core.memory import guardar, buscar, listar
 from tools.subagentes import delegar
+from tools.busqueda_web import buscar_web
 
 HERRAMIENTAS = {
     "obtener_hora": obtener_Hora,
@@ -13,7 +14,9 @@ HERRAMIENTAS = {
     "buscar_memoria": buscar,
     "listar_memoria": listar,
     "delegar":delegar,
-    "resumir_documento": resumir_documento
+    "resumir_documento": resumir_documento,
+    "buscar_web": buscar_web
+
 }
 
 PIDE_HORA = re.compile(

@@ -111,5 +111,29 @@ Herr = [
             "required": ["ruta"]
         }
     }
+},{
+    "type": "function",
+    "function": {
+        "name": "buscar_web",
+        "description": "Busca información en internet. Úsala cuando el usuario pida buscar algo, "
+            "o cuando necesites datos actuales o que puedan haber cambiado (noticias, "
+            "versiones de programas, precios, eventos recientes), o cuando no estés "
+            "seguro de un dato. No la uses para charla normal, ni para recordar cosas "
+            "del usuario (para eso usa buscar_memoria), ni para la hora o la fecha "
+            "(para eso usa obtener_hora). Escribe la consulta corta y con contexto: "
+            "por ejemplo 'dual boot Windows Linux', no solo 'dual boot'. Devuelve hasta "
+            "5 resultados con título, link y un fragmento. Si un resultado trae una "
+            "advertencia de fuente no verificada, avísalo al usuario.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "que": {
+                    "type": "string",
+                    "description": "Frase corta de búsqueda, con contexto (por ejemplo: 'última versión estable de Python')"
+                }
+            },
+            "required": ["que"]
+        }
+    }
 },
 ]

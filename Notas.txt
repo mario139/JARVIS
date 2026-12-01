@@ -293,3 +293,139 @@ IDEAS PENDIENTES (en orden)
 6. Generacion de imagenes (ComfyUI aparte, no va en Ollama).
 7. Marcar los resumenes como "automaticos, pueden tener imprecisiones".
 8. Sacar el proyecto de OneDrive (el .venv y la base dan problemas).
+
+
+=====================================================================
+AVANCE 18/11/2026: LECTURA Y RESUMEN DE PDFs
+=====================================================================
+
+IDEA GENERAL
+Evee ahora puede leer archivos PDF (ademas de .txt) y resumir documentos
+largos. Dos herramientas: leer_archivo (lectura corta) y
+resumir_documento (resumen completo por trozos).
+
+
+---------------------------------------------------------------------
+COMO FUNCIONA, PASO A PASO
+---------------------------------------------------------------------
+1. La libreria pypdf saca el texto de cada pagina del PDF.
+2. leer_archivo detecta si la ruta termina en .pdf y usa ese camino. Si
+   no, lee el archivo como texto normal. Asi no hizo falta tocar el
+   esquema de la herramienta.
+3. La ruta se busca primero tal cual y, si no existe, dentro de
+   data/documents/.
+4. El texto de cada pagina se limpia (ver "Problema 1") y se marca con
+   [Pagina N].
+5. leer_archivo corta el texto a 6000 caracteres para no llenar el
+   contexto del modelo. Si se corta, avisa que para documentos largos se
+   use resumir_documento.
+6. resumir_documento procesa TODO el documento:
+   - Divide el texto en trozos de 5000 caracteres.
+   - Pide al modelo un resumen de cada trozo (3-5 frases).
+   - Junta los resumenes parciales y pide un resumen final.
+   - Va mostrando en consola "resumiendo parte N/total..." para ver el
+     avance.
+7. En agent.py, si la herramienta usada fue resumir_documento, la
+   respuesta se devuelve DIRECTA (igual que con delegar), sin que Evee la
+   reescriba. Ahorra una llamada al modelo.
+
+
+---------------------------------------------------------------------
+ARCHIVOS TOCADOS
+---------------------------------------------------------------------
+
+tools/leer_archivos.py (reescrito)
+  - _resolver(ruta): busca el archivo tal cual o en data/documents.
+  - _texto_completo(ruta): devuelve el texto entero (pdf o txt).
+  - _limpiar(texto): arregla los saltos de linea del PDF.
+  - leer_archivo(ruta): version corta, con limite de 6000 caracteres.
+  - resumir_documento(ruta): resumen por trozos.
+  - Atrapa errores: archivo inexistente, UnicodeDecodeError, PDF dañado
+    o con contraseña, y PDF sin texto (escaneado).
+
+tools/Herramientas.py
+  - Esquema nuevo de resumir_documento (parametro: ruta).
+
+core/agent.py
+  - Import y entrada "resumir_documento" en HERRAMIENTAS.
+  - La respuesta directa ahora aplica a "delegar" y "resumir_documento".
+
+requirements.txt
+  - Ahora contiene: ollama y pypdf (antes estaba vacio).
+
+data/documents/.gitkeep
+  - Git no guarda carpetas vacias; este archivo hace que la carpeta
+    exista al clonar el repo. El .gitignore deja pasar solo el .gitkeep
+    para no subir PDFs personales a un repo publico.
+
+
+---------------------------------------------------------------------
+PROBLEMAS QUE SALIERON Y COMO SE RESOLVIERON
+---------------------------------------------------------------------
+
+1. pypdf devolvia el texto con UNA PALABRA POR LINEA.
+   Causa: algunos PDFs (hechos con Canva, PowerPoint, etc.) guardan el
+   texto como palabras sueltas posicionadas en la pagina, y pypdf las
+   devuelve cada una con su salto de linea.
+   Solucion: funcion _limpiar(). Marca los saltos dobles (parrafos
+   reales), convierte los demas saltos en espacios y restaura los
+   parrafos. Efecto secundario: cada pagina queda como un solo bloque de
+   texto y se pierde la estructura visual (titulos, listas, tablas). Para
+   resumir no importa.
+   Si hiciera falta conservar estructura: PyMuPDF con
+   page.get_text("blocks"), que agrupa el texto por bloques visuales.
+   Ventaja extra de limpiar: los saltos cuentan para el limite de 6000
+   caracteres, asi que ahora cabe mas contenido real.
+
+2. pip.exe bloqueado por Windows ("Una directiva de Control de
+   aplicaciones bloqueó este archivo").
+   Causa: una directiva de seguridad bloquea el ejecutable pip.exe, pero
+   deja pasar python.exe.
+   Solucion: llamar a pip como modulo de Python:
+       python -m pip install pypdf
+   (con el .venv activado). Desde ahora siempre usar python -m pip.
+
+3. Error de ">>" en PowerShell.
+   Causa: al pegar, se colo el simbolo ">>", que PowerShell muestra solo
+   cuando espera la continuacion de un comando.
+   Solucion: no usar pip freeze; escribir requirements.txt a mano.
+
+
+---------------------------------------------------------------------
+LIMITACIONES CONOCIDAS
+---------------------------------------------------------------------
+- PDFs escaneados (solo imagenes) no tienen texto: pypdf devuelve vacio y
+  la herramienta avisa. Haria falta OCR o un modelo de vision
+  (por ejemplo qwen2.5vl).
+- resumir_documento es lento con documentos largos: cada trozo es una
+  llamada al modelo (un PDF de 50 paginas puede tardar varios minutos
+  con el 7b).
+- Al cerrar la sesion, el resumen automatico podria guardar contenido del
+  PDF como si lo hubiera dicho el usuario. Revisar que diga algo como
+  "Señor pidio resumir un PDF" y no meta el contenido del documento.
+
+
+---------------------------------------------------------------------
+FLUJO ACTUAL CON DOCUMENTOS
+---------------------------------------------------------------------
+usuario pide leer/resumir -> Evee elige herramienta
+   - leer_archivo      -> texto limpio (max 6000 caracteres) -> Evee lo
+                          explica o responde sobre el
+   - resumir_documento -> resumen por trozos -> respuesta directa
+
+
+---------------------------------------------------------------------
+IDEAS PENDIENTES (en orden)
+---------------------------------------------------------------------
+1. Busqueda en documentos con embeddings (nomic-embed-text o bge-m3) para
+   preguntar sobre PDFs largos sin resumirlos enteros.
+2. Mas subagentes (resumenes/documentos, vision).
+3. OCR o modelo de vision para PDFs escaneados.
+4. Vigilar paginas web (hash/texto en SQLite, avisar solo si cambia).
+5. Tareas programadas para correr lo anterior.
+6. Correo por IMAP, solo lectura al principio (riesgo de prompt
+   injection).
+7. Generacion de imagenes (ComfyUI aparte, no va en Ollama).
+8. Marcar los resumenes de memoria como "automaticos, pueden tener
+   imprecisiones".
+9. Sacar el proyecto de OneDrive (el .venv y la base dan problemas).
