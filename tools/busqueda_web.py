@@ -16,7 +16,7 @@ import requests                               # (ya instalada) descarga páginas
 from bs4 import BeautifulSoup                 # (ya instalada) lee el HTML y saca el texto
 from ddgs import DDGS                         # (ya instalada) buscador de DuckDuckGo
 
-from core.llm import hablar                   # llama al modelo de Ollama (la misma función que usa el resto de Evee)
+from core.llm import hablar                 # llama al modelo de Ollama (la misma función que usa el resto de Evee)
 
 # ---------- CONFIGURACIÓN ----------
 
@@ -27,8 +27,8 @@ FUENTES_CONOCIDAS = [
 
     # Programación y herramientas de tu proyecto
     "python.org", "developer.mozilla.org", "w3schools.com", "pypi.org",
-    "ollama.com", "huggingface.co", "github.com",
-
+    "ollama.com", "huggingface.co", "github.com","nvidia.com", "nvidia.com", "nvidia.ai", "nvidia.com.mx", "nvidia.co.uk","microsoft.com", "microsoft.com.mx", "microsoft.co.uk", "intel.com", "intel.com.mx", "intel.co.uk",
+    "intel.com", "amd.com", "arm.com"
     # Ciencia, salud y educación
     "nature.com", "science.org", "who.int", "un.org", "khanacademy.org",
 
@@ -95,7 +95,7 @@ def buscar_web(que):
         return texto_final                    # el texto completo, ya listo para el modelo
     except Exception as e:                    # cualquier fallo de arriba cae aquí
         print(e)                              # para que tú lo veas en la terminal
-        return f"Hubo un problema con la busqueda: {e}"   # y el modelo recibe un mensaje claro
+        return f"ERROR_BUSQUEDA: Hubo un problema con la búsqueda: {e}"
 
 
 # ---------- SEGURIDAD: SOLO PÁGINAS PÚBLICAS ----------

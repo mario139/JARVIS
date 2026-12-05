@@ -2,6 +2,7 @@ from core.memory import inicializar, guardar
 from core.history import Historial
 from core.agent import responder, cerrar_sesion
 
+# Comentario de comprobación.
 inicializar()
 historial = Historial()
 

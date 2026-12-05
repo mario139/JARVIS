@@ -123,7 +123,11 @@ Herr = [
             "(para eso usa obtener_hora). Escribe la consulta corta y con contexto: "
             "por ejemplo 'dual boot Windows Linux', no solo 'dual boot'. Devuelve hasta "
             "5 resultados con título, link y un fragmento. Si un resultado trae una "
-            "advertencia de fuente no verificada, avísalo al usuario.",
+            "advertencia de fuente no verificada, avísalo al usuario. Si el usuario pide "
+            "leer o confirmar una página, usa abrir_pagina con una URL de los resultados. "
+            "Si pide abrirla en su navegador o confirma tu ofrecimiento, usa abrir_url_real. "
+            "Si la búsqueda falla o devuelve un error, dilo claramente: no respondas desde "
+            "memoria ni inventes un dato actual y no ofrezcas abrir un resultado inexistente.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -133,6 +137,35 @@ Herr = [
                 }
             },
             "required": ["que"]
+        }
+    }
+},
+{
+    "type": "function",
+    "function": {
+        "name": "abrir_pagina",
+        "description": "Lee una página web pública y extrae información para responder. Úsala tras buscar_web si el usuario pide confirmar o leer una fuente, o si el fragmento no basta. No abre una ventana del navegador. Pasa la URL completa del resultado y una pregunta concreta.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "description": "URL completa de la página que se va a leer"},
+                "pregunta": {"type": "string", "description": "Qué dato o contenido debe buscarse en la página"}
+            },
+            "required": ["url"]
+        }
+    }
+},
+{
+    "type": "function",
+    "function": {
+        "name": "abrir_url_real",
+        "description": "Abre una URL en el navegador del usuario. Úsala cuando el usuario pida explícitamente abrir la página o confirme tu ofrecimiento. No la uses para leer contenido; para eso usa abrir_pagina.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "description": "URL completa que el usuario pidió abrir"}
+            },
+            "required": ["url"]
         }
     }
 },

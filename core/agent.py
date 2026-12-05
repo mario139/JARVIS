@@ -8,6 +8,7 @@ from tools.subagentes import delegar
 from tools.busqueda_web import buscar_web
 from tools.busqueda_web import buscar_web, abrir_pagina, abrir_url_real
 
+MAX_RONDAS_HERRAMIENTAS = 6
 
 HERRAMIENTAS = {
     "obtener_hora": obtener_Hora,
@@ -52,12 +53,41 @@ def ejecutar_herramienta(llamada):
 
 
 def responder(e):
-    mensaje = chat(e, Herr)
-    llamadas = mensaje.get("tool_calls")
+    mensajes = list(e)
+    uso_herramienta = False
 
-    if llamadas:
-        lista2 = e.copy()
-        lista2.append({
+    for ronda in range(MAX_RONDAS_HERRAMIENTAS + 1):
+        mensaje = chat(mensajes, Herr)
+        llamadas = mensaje.get("tool_calls")
+
+        if not llamadas:
+            texto_usuario = next(
+                (m.get("content", "").lower() for m in reversed(e) if m.get("role") == "user"),
+                "",
+            )
+            if not uso_herramienta and PIDE_HORA.search(texto_usuario):
+                resultado = obtener_Hora()
+                print("TOOL FORZADA: obtener_hora →", resultado)
+                mensajes_hora = list(e) + [{
+                    "role": "user",
+                    "content": (
+                        "El usuario preguntó la hora o la fecha. "
+                        f"Resultado de la herramienta obtener_hora: {resultado}. "
+                        "Responde en lenguaje natural con ese dato. "
+                        "No inventes otra hora."
+                    ),
+                }]
+                respuesta = hablar(mensajes_hora)
+            else:
+                respuesta = mensaje.get("content") or ""
+            e.extend(mensajes[len(e):])
+            return respuesta
+
+        if ronda == MAX_RONDAS_HERRAMIENTAS:
+            e.extend(mensajes[len(e):])
+            return "No pude terminar la consulta: se alcanzó el límite de pasos de herramientas."
+
+        mensajes.append({
             "role": "assistant",
             "content": mensaje.get("content") or "",
             "tool_calls": llamadas,
@@ -65,36 +95,20 @@ def responder(e):
         directo = []
         for llamada in llamadas:
             nombre, resultado = ejecutar_herramienta(llamada)
-            lista2.append({"role": "tool", "name": nombre, "content": resultado})
+            mensajes.append({"role": "tool", "name": nombre, "content": resultado})
+            if nombre == "buscar_web" and resultado.startswith("ERROR_BUSQUEDA:"):
+                e.extend(mensajes[len(e):])
+                return (
+                    "La búsqueda web no devolvió resultados, así que no puedo verificar "
+                    "ese dato ni recomendar una página basándome en ella. Inténtalo de nuevo."
+                )
             if nombre in ("delegar", "resumir_documento"):
                 directo.append(resultado)
         if directo:
+            e.extend(mensajes[len(e):])
             return "\n\n".join(directo)
-        return chat(lista2, Herr)["content"]
 
-    # Sin tools: ¿parece pregunta de hora/fecha?
-    texto_usuario = ""
-    for m in reversed(e):
-        if m.get("role") == "user":
-            texto_usuario = m.get("content", "").lower()
-            break
-
-    if PIDE_HORA.search(texto_usuario):
-        resultado = obtener_Hora()
-        print("TOOL FORZADA: obtener_hora →", resultado)
-        mensajes_hora = e.copy()
-        mensajes_hora.append({
-            "role": "user",
-            "content": (
-                "El usuario preguntó la hora o la fecha. "
-                f"Resultado de la herramienta obtener_hora: {resultado}. "
-                "Responde en lenguaje natural con ese dato. "
-                "No inventes otra hora."
-            ),
-        })
-        return hablar(mensajes_hora)
-
-    return mensaje["content"]
+    return "No pude terminar la consulta: se alcanzó el límite de pasos de herramientas."
 
 
 def cerrar_sesion(historial):
