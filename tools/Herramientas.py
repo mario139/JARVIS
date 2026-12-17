@@ -168,5 +168,78 @@ Herr = [
             "required": ["url"]
         }
     }
+},{
+    "type": "function",
+    "function": {
+        "name": "abrir_pagina",
+        "description": (
+            "Lee una página web y responde una pregunta sobre su contenido. Úsala cuando "
+            "el usuario dé un link, o para leer con más detalle un resultado de buscar_web. "
+            "En 'pregunta' indica qué quieres saber de la página. No abre el navegador del "
+            "usuario: para eso existe abrir_url_real."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "description": "Dirección completa de la página (empieza con http o https)"},
+                "pregunta": {"type": "string", "description": "Qué quieres saber de la página, por ejemplo: 'cómo se crea una partición'"}
+            },
+            "required": ["url"]
+        }
+    }
+},
+{
+    "type": "function",
+    "function": {
+        "name": "abrir_url_real",
+        "description": (
+            "Abre una dirección en el navegador del usuario para que él la vea. Úsala solo "
+            "si el usuario lo pide o lo acepta, por ejemplo cuando una página bloquea la "
+            "lectura automática. No sirve para leer el contenido."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {"type": "string", "description": "Dirección completa (http o https)"}
+            },
+            "required": ["url"]
+        }
+    }
+},
+{
+    "type": "function",
+    "function": {
+        "name": "crear_recordatorio",
+        "description": "Crea un recordatorio que avisará al usuario por Telegram y Windows a la hora indicada, aunque Evee esté cerrada. Úsala cuando el usuario pida que le avises o le recuerdes algo en una fecha u hora. Calcula la fecha a partir de la fecha de hoy.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "texto": {"type": "string", "description": "Qué hay que recordarle al usuario"},
+                "cuando": {"type": "string", "description": "Fecha y hora en formato AAAA-MM-DD HH:MM (hora de Guatemala), por ejemplo 2026-12-18 15:00"},
+                "en_minutos": {"type": "integer", "description": "Alternativa a 'cuando': avisar dentro de tantos minutos"}
+            },
+            "required": ["texto"]
+        }
+    }
+},
+{
+    "type": "function",
+    "function": {
+        "name": "listar_recordatorios",
+        "description": "Muestra los recordatorios pendientes con su id, fecha y hora.",
+        "parameters": {"type": "object", "properties": {}, "required": []}
+    }
+},
+{
+    "type": "function",
+    "function": {
+        "name": "borrar_recordatorio",
+        "description": "Borra un recordatorio pendiente usando su id (primero usa listar_recordatorios para conocerlo).",
+        "parameters": {
+            "type": "object",
+            "properties": {"id": {"type": "integer", "description": "Id del recordatorio"}},
+            "required": ["id"]
+        }
+    }
 },
 ]
