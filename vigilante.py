@@ -8,6 +8,9 @@ import sys
 import logging
 import traceback
 from datetime import datetime
+import requests
+from core.estado import inicializar_estado, toca, marcar_corrida
+from core.moodle import inicializar_moodle, sincronizar, avisar_entregas
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))   # para encontrar data/ aunque lo lance Windows
 from dotenv import load_dotenv
@@ -39,16 +42,28 @@ def revisar_recordatorios():
         else:
             logging.warning("no se pudo enviar el recordatorio %s; se reintenta en la próxima vuelta", id_)
 
+def revisar_moodle():
+    url = os.getenv("MOODLE_ICAL_URL")
+    if not url:
+        return                                          # no está configurado
+    if toca("moodle", 30):                              # el calendario se descarga como máximo cada 30 min
+        try:
+            sincronizar(url, notificar)
+            marcar_corrida("moodle")
+        except requests.RequestException as error:
+            logging.warning("Moodle no respondió (%s); se reintenta en la próxima vuelta", type(error).__name__)  # sin la URL: lleva tu clave
+    avisar_entregas(notificar)                          # solo base de datos: se revisa en cada vuelta
+
 
 def main():
     inicializar_avisos()
-    for nombre, tarea in (("recordatorios", revisar_recordatorios),):
-        # Fase 2: ("correo", revisar_correo)   Fase 3: ("colegio", revisar_colegio)
+    inicializar_estado()
+    inicializar_moodle()
+    for nombre, tarea in (("recordatorios", revisar_recordatorios), ("moodle", revisar_moodle)):
         try:
             tarea()
         except Exception:
-            logging.error("falló %s:\n%s", nombre, traceback.format_exc())   # una falla no frena las demás
-
+            logging.error("falló %s:\n%s", nombre, traceback.format_exc())
 
 if __name__ == "__main__":
     main()

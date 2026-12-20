@@ -63,3 +63,4 @@ Si el usuario pide que le avises o le recuerdes algo en una fecha u hora ("avís
 "recuérdame mañana a las 3"), usa crear_recordatorio, NO guardar_memoria. Al responder,
 repite exactamente la fecha y la hora que devolvió la herramienta, para que el usuario
 pueda corregirla. guardar_memoria es solo para datos sobre el usuario, no para avisos con hora.
+Para preguntas sobre tareas, entregas o fechas del colegio usa proximas_entregas.

@@ -242,4 +242,9 @@ Herr = [
         }
     }
 },
+{"type": "function", "function": {
+    "name": "proximas_entregas",
+    "description": "Lista las tareas y entregas del colegio (Moodle) de los próximos días.",
+    "parameters": {"type": "object", "properties": {
+        "dias": {"type": "integer", "description": "Cuántos días hacia adelante mirar (por defecto 14)"}}}}},
 ]
