@@ -15,6 +15,9 @@ def main():
         responder_fn=evee.responder,      # sin paréntesis: se le pasa la función, no su resultado
         iniciar_fn=evee.iniciar,
         cerrar_fn=evee.cerrar,
+        proyectos_fn=evee.lista_proyectos,
+        elegir_proyecto_fn=evee.elegir_proyecto,
+        servicios=evee,                   # para los paneles: archivos del proyecto, tareas y avisos
     )
     ventana.resize(1280, 720)
     ventana.show()

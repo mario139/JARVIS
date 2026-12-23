@@ -8,7 +8,11 @@ from core.memory import guardar, buscar, listar
 from tools.subagentes import delegar
 from tools.busqueda_web import buscar_web, abrir_pagina, abrir_url_real
 from core.avisos import crear_recordatorio, listar_recordatorios, borrar_recordatorio
-
+from core.moodle import proximas_entregas
+from core.proyectos import (crear_proyecto, listar_proyectos, abrir_proyecto, cerrar_proyecto, agregar_nota,
+                            buscar_en_proyecto, leer_archivo_proyecto, agregar_archivo_a_proyecto, contexto_proyecto)
+from core.organizador import organizar_carpeta, deshacer_organizacion
+from core.tareas import agregar_tarea, listar_tareas, completar_tarea
 HERRAMIENTAS = {
     "obtener_hora": obtener_Hora,
     "leer_archivo": leer_archivo,
@@ -23,10 +27,25 @@ HERRAMIENTAS = {
     "crear_recordatorio": crear_recordatorio,
     "listar_recordatorios": listar_recordatorios,
     "borrar_recordatorio": borrar_recordatorio,
+    "proximas_entregas": proximas_entregas,
+    "crear_proyecto": crear_proyecto,
+    "listar_proyectos": listar_proyectos,
+    "abrir_proyecto": abrir_proyecto,
+    "cerrar_proyecto": cerrar_proyecto,
+    "agregar_nota": agregar_nota,
+    "buscar_en_proyecto": buscar_en_proyecto,
+    "leer_archivo_proyecto": leer_archivo_proyecto,
+    "agregar_archivo_a_proyecto": agregar_archivo_a_proyecto,
+    "contexto_proyecto": contexto_proyecto,
+    "organizar_carpeta": organizar_carpeta,
+    "deshacer_organizacion": deshacer_organizacion,
+    "agregar_tarea": agregar_tarea,
+    "listar_tareas": listar_tareas,
+    "completar_tarea": completar_tarea,
 }
 
 # Herramientas cuyo resultado se muestra tal cual, sin que el modelo lo reescriba
-DIRECTO = ("delegar", "resumir_documento")
+DIRECTO = ("delegar", "resumir_documento", "organizar_carpeta")
 
 # Máximo de rondas de herramientas por respuesta (freno contra bucles infinitos)
 MAX_RONDAS = 5
@@ -42,7 +61,7 @@ def formatear(resultado):
     if isinstance(resultado, list):
         if not resultado:
             return "No encontré recuerdos."
-        return "\n".join(f"- [{f}] ({t}) {x}" for _, f, x, t in resultado)
+        return "\n".join(f"- #{i} [{f}] ({t}) {x}" for i, f, x, t in resultado)
     return str(resultado) if resultado is not None else "OK"
 
 
@@ -61,6 +80,9 @@ def ejecutar_herramienta(llamada):
 
 def responder(e):
     mensajes = e.copy()      # copia: así no ensuciamos el historial real con mensajes de herramientas
+    contexto = contexto_proyecto()     # si hay un proyecto abierto, Evee lo "ve" en esta respuesta
+    if contexto and mensajes and mensajes[0].get("role") == "system":
+        mensajes[0] = {"role": "system", "content": mensajes[0]["content"] + "\n\n" + contexto}
     ya_hechas = set()        # llamadas ya ejecutadas en esta respuesta (para detectar repetidas)
     uso_herramientas = False
 
@@ -133,19 +155,19 @@ def responder(e):
 
 
 def cerrar_sesion(historial):
-    """Resume la sesión y la guarda. Se salta system (0) y el repaso inicial (1 y 2)."""
-    if len(historial) <= 3:  # el usuario no dijo nada, no hay qué resumir
+    """Resume la sesión y la guarda. Solo usa lo que dijo el USUARIO (no las respuestas de Evee)."""
+    dichos = [m["content"] for m in historial[1:]
+              if m.get("role") == "user" and not m.get("content", "").startswith("Inicia la sesión.")]
+    if not dichos:           # el usuario no dijo nada, no hay qué resumir
         return None
-    pedido = [historial[0]] + historial[3:] + [{
-        "role": "user",
-        "content": (
-            "Resume en 2 o 3 frases SOLO lo que el usuario dijo, decidió o dejó "
-            "pendiente. Distingue bien: si el usuario preguntó o mostró curiosidad, "
-            "escribe 'preguntó por X' o 'quiere saber sobre X', NUNCA 'prefiere' ni "
-            "'decidió'. No incluyas preguntas que hizo el asistente ni explicaciones "
-            "técnicas. Solo el resumen, sin saludos."
-        ),
-    }]
-    resumen = hablar(pedido)
+    texto = "\n".join(f"- {d}" for d in dichos)[-4000:]
+    resumen = hablar([
+        {"role": "system", "content": "Resumes en español, de forma fiel y breve. No inventes nada."},
+        {"role": "user", "content": (
+            "Estos son los mensajes que el usuario escribió en una sesión con su asistente:\n" + texto +
+            "\n\nResume en 2 o 3 frases SOLO lo que el usuario dijo, decidió o dejó pendiente. Distingue bien: "
+            "si preguntó o mostró curiosidad, escribe 'preguntó por X' o 'quiere saber sobre X', NUNCA 'prefiere' "
+            "ni 'decidió'. No agregues nada que no esté en sus mensajes. Solo el resumen, sin saludos.")},
+    ])
     guardar(resumen, "resumen")
     return resumen

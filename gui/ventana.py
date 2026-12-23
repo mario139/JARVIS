@@ -9,15 +9,16 @@ import math
 import time
 from datetime import datetime
 
-from PySide6.QtCore import Qt, QTimer, QPointF, QRectF, QThread, Signal
+from PySide6.QtCore import Qt, QTimer, QPoint, QPointF, QRectF, QThread, Signal, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import (
     QPainter, QColor, QPen, QBrush, QFont, QFontMetricsF, QLinearGradient,
     QRadialGradient, QPainterPath, QPolygonF, QShortcut, QKeySequence,
 )
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QLineEdit, QPushButton, QFrame, QTextBrowser, QGraphicsDropShadowEffect,
+    QLineEdit, QPushButton, QFrame, QTextBrowser, QGraphicsDropShadowEffect, QMenu,
 )
+from gui.paneles import PanelIzquierdo, PanelArchivos, EtiquetaClic
 
 # ---------- TEXTOS Y COLORES (cámbialos aquí) ----------
 MARCA = "Mendez Industries"                 # texto de arriba a la izquierda
@@ -296,12 +297,17 @@ class Trabajador(QThread):
 # ---------- VENTANA PRINCIPAL ----------
 
 class VentanaJarvis(QMainWindow):
-    def __init__(self, responder_fn=None, iniciar_fn=None, cerrar_fn=None):
+    def __init__(self, responder_fn=None, iniciar_fn=None, cerrar_fn=None,
+                 proyectos_fn=None, elegir_proyecto_fn=None, servicios=None):
         super().__init__()
         self.setWindowTitle("JARVIS")
         self.responder_fn = responder_fn or respuesta_de_prueba    # función(texto) -> texto
         self.iniciar_fn = iniciar_fn          # función() -> saludo   (repaso inicial)
         self.cerrar_fn = cerrar_fn            # función() -> resumen  (guarda la sesión)
+        self.proyectos_fn = proyectos_fn      # función() -> (lista de nombres, nombre abierto o None)
+        self.servicios = servicios
+        self.elegir_proyecto_fn = elegir_proyecto_fn    # función(nombre o None) -> nombre abierto o None
+        self.servicios = servicios            # diccionario de servicios disponibles
         self.hilo = None                      # el hilo de trabajo actual
         self._cerrando = False
         self._puede_cerrar = False
@@ -410,8 +416,15 @@ class VentanaJarvis(QMainWindow):
 
         # --- pie: iconos abajo a la derecha
         pie = QHBoxLayout()
+        self.lbl_proyecto = EtiquetaClic("")                 # al pulsarla se abre/cierra la barra de archivos
+        self.lbl_proyecto.setFont(fuente(9, 2))
+        self.lbl_proyecto.setStyleSheet("color: #8fb8f0; background: transparent;")
+        self.lbl_proyecto.setToolTip("Mostrar u ocultar los archivos del proyecto (Ctrl+B)")
+        self.lbl_proyecto.clic.connect(self.alternar_archivos)
+        pie.addSpacing(70)                    # deja libre el adorno de la esquina
+        pie.addWidget(self.lbl_proyecto, 0, Qt.AlignmentFlag.AlignVCenter)
         pie.addStretch(1)
-        for i, (tipo, ayuda) in enumerate((("carpeta", "Archivos (pendiente)"),
+        for i, (tipo, ayuda) in enumerate((("carpeta", "Proyectos"),
                                            ("ajustes", "Ajustes (pendiente)"),
                                            ("power", "Cerrar"))):
             if i:
@@ -422,6 +435,9 @@ class VentanaJarvis(QMainWindow):
             b.setToolTip(ayuda)
             if tipo == "power":
                 b.clicked.connect(self.close)
+            elif tipo == "carpeta":
+                self.btn_carpeta = b
+                b.clicked.connect(self.menu_proyectos)
             pie.addWidget(b)
         raiz.addLayout(pie)
 
@@ -431,14 +447,137 @@ class VentanaJarvis(QMainWindow):
         self.timer_reloj.start(1000)
         self.actualizar_reloj()
         QShortcut(QKeySequence("F11"), self).activated.connect(self.alternar_pantalla_completa)
+        QShortcut(QKeySequence("Ctrl+B"), self).activated.connect(self.alternar_archivos)
+        self._crear_paneles(central)
         self.mostrar_saludo()
+        self.refrescar_proyecto()
         self.entrada.setFocus()
+            # ----- proyectos: el botón de la carpeta abre un menú para elegir
+    def refrescar_proyecto(self):
+        activo = self.proyectos_fn()[1] if self.proyectos_fn else None
+        flecha = "◂" if getattr(self, "_arch_abierto", False) else "▸"
+        self.lbl_proyecto.setText(f"PROYECTO: {activo.upper()}   ·   ARCHIVOS {flecha}" if activo else "SIN PROYECTO")
+        if self.servicios is not None and hasattr(self, "panel_arch"):
+            try:
+                nombre, archivos = self.servicios.archivos_proyecto()
+            except Exception:
+                return                            # la barra se queda como estaba; la ventana nunca se rompe por esto
+            self.panel_arch.mostrar(nombre, archivos)
+
+    # ----- paneles flotantes: columna izquierda (avisos, próximo, por hacer) y barra derecha (archivos)
+    def _crear_paneles(self, central):
+        self._arch_abierto = False
+        self._anim = None
+        self.panel_izq = PanelIzquierdo(central)
+        self.panel_arch = PanelArchivos(central)
+        self.panel_arch.hide()
+        if self.servicios is None:
+            self.panel_izq.hide()
+        else:
+            self.panel_izq.descartar.connect(lambda id_: self._accion_panel(self.servicios.descartar_aviso, id_))
+            self.panel_izq.completar.connect(lambda id_: self._accion_panel(self.servicios.completar_tarea_panel, id_))
+            self.panel_izq.hecho.connect(lambda clave: self._accion_panel(self.servicios.marcar_hecho, clave))
+            self.panel_izq.borrar.connect(lambda id_: self._accion_panel(self.servicios.borrar_tarea_panel, id_))
+            self.panel_izq.nueva.connect(lambda texto: self._accion_panel(self.servicios.agregar_tarea_panel, texto))
+            self.panel_arch.abrir.connect(self._abrir_archivo)
+            self.panel_arch.agregar.connect(self._agregar_archivos)
+            self.panel_arch.carpeta.connect(lambda: self.panel_arch.mostrar_mensaje(self.servicios.abrir_carpeta_proyecto()))
+        self.panel_arch.cerrar.connect(self.alternar_archivos)
+        self.timer_paneles = QTimer(self)
+        self.timer_paneles.timeout.connect(self.refrescar_paneles)
+        self.timer_paneles.start(60000)           # cada minuto (el vigilante puede haber traído avisos nuevos)
+        self.refrescar_paneles()
+        self._colocar_paneles()
+        self.refrescar_proyecto()                            # para que la barra de archivos muestre el proyecto abierto (si hay)
+
+    def refrescar_paneles(self):
+        if self.servicios is None:
+            return
+        try:
+            self.panel_izq.actualizar(self.servicios.datos_panel())
+        except Exception:
+            pass                                  # base ocupada o rota: se conserva lo que ya se veía
+
+    def _accion_panel(self, funcion, argumento):
+        try:
+            funcion(argumento)
+        except Exception as error:
+            print("panel:", error)
+        self.refrescar_paneles()
+
+    def _abrir_archivo(self, ruta):
+        self.panel_arch.mostrar_mensaje(self.servicios.abrir_archivo(ruta))
+
+    def _agregar_archivos(self, rutas):
+        self.panel_arch.mostrar_mensaje(self.servicios.agregar_archivos(rutas))
+        self.refrescar_proyecto()
+
+    def _x_archivos(self):
+        return self.width() - 280 - 14 if self._arch_abierto else self.width() + 10
+
+    def _colocar_paneles(self):
+        w, h = self.width(), self.height()
+        self.panel_izq.setVisible(self.servicios is not None and w >= 1000)    # en ventanas angostas no cabe
+        self.panel_izq.setGeometry(28, 170, 236, max(120, h - 170 - 120))
+        if self._anim is not None:
+            self._anim.stop()
+        self.panel_arch.setGeometry(self._x_archivos(), 96, 280, max(220, h - 96 - 76))
+        self.panel_arch.setVisible(self._arch_abierto)
+        self.panel_izq.raise_()
+        self.panel_arch.raise_()
+
+    def alternar_archivos(self):
+        """Abre o cierra la barra lateral de archivos con una pequeña animación."""
+        self._arch_abierto = not self._arch_abierto
+        self.refrescar_proyecto()
+        if self._arch_abierto:
+            self.panel_arch.show()
+            self.panel_arch.raise_()
+        if self._anim is not None:
+            self._anim.stop()
+        self._anim = QPropertyAnimation(self.panel_arch, b"pos", self)
+        self._anim.setDuration(200)
+        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self._anim.setStartValue(self.panel_arch.pos())
+        self._anim.setEndValue(QPoint(self._x_archivos(), self.panel_arch.y()))
+        self._anim.finished.connect(lambda: self.panel_arch.setVisible(self._arch_abierto))
+        self._anim.start()
+
+    def menu_proyectos(self):
+        if self.proyectos_fn is None or self.elegir_proyecto_fn is None:
+            return
+        nombres, activo = self.proyectos_fn()
+        menu = QMenu(self)
+        menu.setStyleSheet(
+            "QMenu { background:#0b1a33; color:#cfe3ff; border:1px solid #1f4f99; padding:4px; }"
+            "QMenu::item { padding:6px 24px; } QMenu::item:selected { background:#12305c; }"
+            "QMenu::item:disabled { color:#6f93c4; } QMenu::separator { height:1px; background:#1f4f99; margin:4px 8px; }")
+        acciones = {}
+        sin = menu.addAction("Sin proyecto")
+        sin.setCheckable(True)
+        sin.setChecked(activo is None)
+        acciones[sin] = None
+        menu.addSeparator()
+        for nombre in nombres:
+            a = menu.addAction(nombre)
+            a.setCheckable(True)
+            a.setChecked(nombre == activo)
+            acciones[a] = nombre
+        if not nombres:
+            menu.addAction("(no hay proyectos: pídele a Evee que cree uno)").setEnabled(False)
+        elegida = menu.exec(self.btn_carpeta.mapToGlobal(QPoint(0, -menu.sizeHint().height())))
+        if elegida in acciones and acciones[elegida] != activo:
+            self.elegir_proyecto_fn(acciones[elegida])
+            self.refrescar_proyecto()
+
 
     # ----- tamaños que dependen de la ventana
     def resizeEvent(self, evento):
         super().resizeEvent(evento)
-        self.col.setFixedWidth(min(860, int(self.width() * 0.72)))
-        self.barra.setFixedWidth(min(720, int(self.width() * 0.62)))
+        self.col.setFixedWidth(max(420, min(760, self.width() - 600)))     # deja sitio a los paneles de los lados
+        self.barra.setFixedWidth(min(680, int(self.width() * 0.62)))
+        if hasattr(self, "panel_izq"):
+            self._colocar_paneles()
 
     def alternar_pantalla_completa(self):
         if self.isFullScreen():
@@ -503,6 +642,8 @@ class VentanaJarvis(QMainWindow):
         self._lanzar(self.responder_fn, self._al_responder, texto)    # ya no bloquea la ventana
 
     def _al_responder(self, texto):
+        self.refrescar_proyecto()
+        self.refrescar_paneles()              # y por si agregó una tarea o llegó un aviso
         self.mostrar_respuesta(texto or "(Evee no devolvió ningún texto)")
         self.set_estado("reposo")
         self.entrada.setFocus()

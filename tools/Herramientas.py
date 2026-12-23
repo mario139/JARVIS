@@ -247,4 +247,76 @@ Herr = [
     "description": "Lista las tareas y entregas del colegio (Moodle) de los próximos días.",
     "parameters": {"type": "object", "properties": {
         "dias": {"type": "integer", "description": "Cuántos días hacia adelante mirar (por defecto 14)"}}}}},
+        {"type": "function", "function": {
+    "name": "crear_proyecto",
+    "description": "Crea un proyecto nuevo (una carpeta con archivos y notas) y lo abre. Úsala cuando el usuario pida crear o empezar un proyecto.",
+    "parameters": {"type": "object", "properties": {
+        "nombre": {"type": "string", "description": "Nombre del proyecto"},
+        "descripcion": {"type": "string", "description": "Una frase sobre de qué trata (opcional)"}},
+        "required": ["nombre"]}}},
+{"type": "function", "function": {
+    "name": "listar_proyectos",
+    "description": "Muestra los proyectos que existen y cuál está abierto.",
+    "parameters": {"type": "object", "properties": {}, "required": []}}},
+{"type": "function", "function": {
+    "name": "abrir_proyecto",
+    "description": "Abre un proyecto existente: desde ese momento Evee trabaja con sus archivos y notas.",
+    "parameters": {"type": "object", "properties": {
+        "nombre": {"type": "string", "description": "Nombre del proyecto"}}, "required": ["nombre"]}}},
+{"type": "function", "function": {
+    "name": "cerrar_proyecto",
+    "description": "Cierra el proyecto abierto para volver a hablar sin proyecto.",
+    "parameters": {"type": "object", "properties": {}, "required": []}}},
+{"type": "function", "function": {
+    "name": "agregar_nota",
+    "description": "Agrega una nota al proyecto abierto (ideas, decisiones, pendientes del proyecto).",
+    "parameters": {"type": "object", "properties": {
+        "texto": {"type": "string", "description": "La nota, clara y breve"},
+        "proyecto": {"type": "string", "description": "Solo si no es el proyecto abierto"}}, "required": ["texto"]}}},
+{"type": "function", "function": {
+    "name": "buscar_en_proyecto",
+    "description": "Busca palabras dentro de las notas y los archivos (texto y PDF) del proyecto abierto.",
+    "parameters": {"type": "object", "properties": {
+        "consulta": {"type": "string", "description": "Palabras a buscar"},
+        "proyecto": {"type": "string", "description": "Solo si no es el proyecto abierto"}}, "required": ["consulta"]}}},
+{"type": "function", "function": {
+    "name": "leer_archivo_proyecto",
+    "description": "Lee un archivo del proyecto abierto por su nombre (también 'notas'). Para documentos largos usa resumir_documento.",
+    "parameters": {"type": "object", "properties": {
+        "archivo": {"type": "string", "description": "Nombre del archivo, por ejemplo apuntes.pdf"},
+        "proyecto": {"type": "string", "description": "Solo si no es el proyecto abierto"}}, "required": ["archivo"]}}},
+{"type": "function", "function": {
+    "name": "agregar_archivo_a_proyecto",
+    "description": "Copia un archivo de la computadora del usuario al proyecto abierto (el original no se toca).",
+    "parameters": {"type": "object", "properties": {
+        "ruta_origen": {"type": "string", "description": "Ruta completa del archivo que dio el usuario"},
+        "proyecto": {"type": "string", "description": "Solo si no es el proyecto abierto"}}, "required": ["ruta_origen"]}}},
+{"type": "function", "function": {
+    "name": "organizar_carpeta",
+    "description": "Prepara un PLAN para ordenar los archivos sueltos de una carpeta en subcarpetas. No mueve nada: el usuario debe confirmar después. Acepta 'descargas', 'escritorio', 'documentos' o una ruta.",
+    "parameters": {"type": "object", "properties": {
+        "ruta": {"type": "string", "description": "Carpeta a organizar"},
+        "criterio": {"type": "string", "description": "'tipo' (imágenes, PDFs, etc.) o 'fecha' (por mes). Por defecto tipo"}},
+        "required": ["ruta"]}}},
+{"type": "function", "function": {
+    "name": "deshacer_organizacion",
+    "description": "Devuelve los archivos a su lugar original tras la última organización de carpeta.",
+    "parameters": {"type": "object", "properties": {}, "required": []}}},
+    {"type": "function", "function": {
+    "name": "agregar_tarea",
+    "description": "Agrega una tarea o cosa por hacer a la lista de pendientes (to-do) del usuario. NO avisa a una hora (para eso usa crear_recordatorio). La fecha límite es opcional.",
+    "parameters": {"type": "object", "properties": {
+        "texto": {"type": "string", "description": "La tarea, corta y clara"},
+        "vence": {"type": "string", "description": "Fecha límite AAAA-MM-DD (opcional). Solo si el usuario la dio; usa la fecha de hoy del mensaje de sistema para calcular 'mañana' o 'el viernes'"}},
+        "required": ["texto"]}}},
+{"type": "function", "function": {
+    "name": "listar_tareas",
+    "description": "Muestra las tareas pendientes de la lista de cosas por hacer, con su id.",
+    "parameters": {"type": "object", "properties": {}, "required": []}}},
+{"type": "function", "function": {
+    "name": "completar_tarea",
+    "description": "Marca una tarea como hecha, por su id o por parte de su nombre.",
+    "parameters": {"type": "object", "properties": {
+        "id": {"type": "integer", "description": "Id de la tarea (de listar_tareas)"},
+        "texto": {"type": "string", "description": "Parte del nombre de la tarea, si no se sabe el id"}}, "required": []}}},
 ]

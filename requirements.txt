@@ -1,3 +1,9 @@
 ollama
 pypdf
 ddgs
+PySide6
+python-dotenv
+winotify
+requests
+beautifulsoup4
+icalendar

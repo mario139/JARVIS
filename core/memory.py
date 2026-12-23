@@ -45,3 +45,33 @@ def buscar(palabra):
     resultado_busqueda = cursor.fetchall()
     contecion.close()
     return resultado_busqueda
+
+
+
+def listar_filtrado(n, solo=None, excluir=None):
+    """Los n recuerdos más nuevos, de ciertos tipos (solo) o sin ciertos tipos (excluir). Del más nuevo al más viejo."""
+    consulta = "SELECT id, fecha, texto, tipo FROM recuerdos"
+    condiciones, valores = [], []
+    if solo:
+        condiciones.append("tipo IN (%s)" % ",".join("?" * len(solo)))
+        valores += list(solo)
+    if excluir:
+        condiciones.append("tipo NOT IN (%s)" % ",".join("?" * len(excluir)))
+        valores += list(excluir)
+    if condiciones:
+        consulta += " WHERE " + " AND ".join(condiciones)
+    consulta += " ORDER BY id DESC LIMIT ?"
+    conexion = sqlite3.connect("data/memoria.db")
+    filas = conexion.execute(consulta, valores + [n]).fetchall()
+    conexion.close()
+    return filas
+
+
+def borrar(id_):
+    """Borra un recuerdo por su id. Devuelve True si existía."""
+    conexion = sqlite3.connect("data/memoria.db")
+    cursor = conexion.execute("DELETE FROM recuerdos WHERE id = ?", (id_,))
+    conexion.commit()
+    conexion.close()
+    return cursor.rowcount > 0
+

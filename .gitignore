@@ -22,3 +22,8 @@ Thumbs.db
 
 # Modelos grandes (por si descargas alguno dentro del proyecto)
 *.gguf
+
+*.log
+data/proyectos/
+data/proyecto_activo.txt
+data/organizar_*.json
